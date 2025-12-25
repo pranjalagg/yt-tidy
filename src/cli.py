@@ -1,0 +1,115 @@
+"""CLI interface for YouTube Playlist Deduper."""
+
+import re
+import sys
+
+import click
+
+from .auth import get_authenticated_credentials
+from .youtube_client import YouTubeClient
+from .dedupe import find_duplicates
+
+
+def extract_playlist_id(playlist_input: str) -> str:
+    """
+    Extract playlist ID from a URL or return the input if it's already an ID.
+    
+    Args:
+        playlist_input: Either a playlist ID or a YouTube playlist URL
+        
+    Returns:
+        The extracted playlist ID
+    """
+    # Pattern to match YouTube playlist URLs
+    url_pattern = r"[?&]list=([a-zA-Z0-9_-]+)"
+    match = re.search(url_pattern, playlist_input)
+    
+    if match:
+        return match.group(1)
+    
+    # Assume it's already a playlist ID
+    return playlist_input
+
+
+@click.command()
+@click.argument("playlist")
+@click.option(
+    "--dry-run",
+    is_flag=True,
+    help="Preview duplicates without removing them",
+)
+def main(playlist: str, dry_run: bool) -> None:
+    """
+    Remove duplicate videos from a YouTube playlist.
+    
+    PLAYLIST can be a playlist ID or a full YouTube playlist URL.
+    
+    Example:
+        python -m src PLxxxxxxxxxxxxxxxx
+        python -m src "https://www.youtube.com/playlist?list=PLxxxxxxxxxxxxxxxx"
+    """
+    playlist_id = extract_playlist_id(playlist)
+    
+    click.echo(f"Playlist ID: {playlist_id}")
+    click.echo()
+    
+    # Authenticate
+    click.echo("Authenticating with YouTube...")
+    try:
+        credentials = get_authenticated_credentials()
+    except FileNotFoundError as e:
+        click.echo(f"Error: {e}", err=True)
+        sys.exit(1)
+    
+    client = YouTubeClient(credentials)
+    
+    # Fetch playlist items
+    click.echo("Fetching playlist items...")
+    try:
+        items = list(client.get_playlist_items(playlist_id))
+    except Exception as e:
+        click.echo(f"Error fetching playlist: {e}", err=True)
+        sys.exit(1)
+    
+    click.echo(f"Found {len(items)} items in playlist")
+    click.echo()
+    
+    # Find duplicates
+    result = find_duplicates(items)
+    
+    if result.duplicate_count == 0:
+        click.echo("No duplicates found. Playlist is clean!")
+        return
+    
+    click.echo(f"Found {result.duplicate_count} duplicate(s) to remove:")
+    click.echo()
+    
+    for item in result.duplicates:
+        click.echo(f"  - [{item.position}] {item.title}")
+    
+    click.echo()
+    
+    if dry_run:
+        click.echo("Dry run mode - no changes made.")
+        return
+    
+    # Remove duplicates
+    click.echo("Removing duplicates...")
+    
+    removed = 0
+    for item in result.duplicates:
+        try:
+            client.remove_playlist_item(item.item_id)
+            removed += 1
+            click.echo(f"  Removed: {item.title}")
+        except Exception as e:
+            click.echo(f"  Failed to remove '{item.title}': {e}", err=True)
+    
+    click.echo()
+    click.echo(f"Done! Removed {removed} duplicate(s).")
+    click.echo(f"Playlist now has {result.unique_items} unique videos.")
+
+
+if __name__ == "__main__":
+    main()
+
