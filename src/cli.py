@@ -38,7 +38,12 @@ def extract_playlist_id(playlist_input: str) -> str:
     is_flag=True,
     help="Preview duplicates without removing them",
 )
-def main(playlist: str, dry_run: bool) -> None:
+@click.option(
+    "--yes", "-y",
+    is_flag=True,
+    help="Skip confirmation prompt and remove duplicates immediately",
+)
+def main(playlist: str, dry_run: bool, yes: bool) -> None:
     """
     Remove duplicate videos from a YouTube playlist.
     
@@ -93,7 +98,14 @@ def main(playlist: str, dry_run: bool) -> None:
         click.echo("Dry run mode - no changes made.")
         return
     
+    # Confirm before deletion unless --yes flag is provided
+    if not yes:
+        if not click.confirm("Do you want to remove these duplicates?"):
+            click.echo("Operation cancelled.")
+            return
+    
     # Remove duplicates
+    click.echo()
     click.echo("Removing duplicates...")
     
     removed = 0
