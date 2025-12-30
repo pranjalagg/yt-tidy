@@ -48,7 +48,12 @@ def extract_playlist_id(playlist_input: str) -> str:
     is_flag=True,
     help="Show detailed info including video URLs and first occurrence positions",
 )
-def main(playlist: str, dry_run: bool, yes: bool, verbose: bool) -> None:
+@click.option(
+    "--interactive", "-i",
+    is_flag=True,
+    help="Interactively confirm each duplicate removal",
+)
+def main(playlist: str, dry_run: bool, yes: bool, verbose: bool, interactive: bool) -> None:
     """
     Remove duplicate videos from a YouTube playlist.
     
@@ -114,6 +119,35 @@ def main(playlist: str, dry_run: bool, yes: bool, verbose: bool) -> None:
         click.echo("Dry run mode - no changes made.")
         return
     
+    # Interactive mode - confirm each removal individually
+    if interactive:
+        click.echo()
+        removed = 0
+        skipped = 0
+        
+        for info in result.duplicate_infos:
+            dup = info.duplicate
+            first = info.first_occurrence
+            
+            click.echo(f"Duplicate: {dup.title}")
+            click.echo(f"  Position: {dup.position} (first at #{first.position})")
+            click.echo(f"  URL: https://youtube.com/watch?v={dup.video_id}")
+            
+            if click.confirm("  Remove this duplicate?", default=True):
+                try:
+                    client.remove_playlist_item(dup.item_id)
+                    removed += 1
+                    click.echo("  ✓ Removed")
+                except Exception as e:
+                    click.echo(f"  ✗ Failed: {e}", err=True)
+            else:
+                skipped += 1
+                click.echo("  Skipped")
+            click.echo()
+        
+        click.echo(f"Done! Removed {removed}, skipped {skipped} duplicate(s).")
+        return
+    
     # Confirm before deletion unless --yes flag is provided
     if not yes:
         if not click.confirm("Do you want to remove these duplicates?"):
@@ -129,9 +163,9 @@ def main(playlist: str, dry_run: bool, yes: bool, verbose: bool) -> None:
         try:
             client.remove_playlist_item(item.item_id)
             removed += 1
-            click.echo(f"  Removed: {item.title}")
+            click.echo(f"  ✓ Removed: {item.title}")
         except Exception as e:
-            click.echo(f"  Failed to remove '{item.title}': {e}", err=True)
+            click.echo(f"  ✗ Failed to remove '{item.title}': {e}", err=True)
     
     click.echo()
     click.echo(f"Done! Removed {removed} duplicate(s).")
