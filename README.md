@@ -46,12 +46,41 @@ python -m src <playlist-id>
 
 # Run with a full playlist URL
 python -m src "https://www.youtube.com/playlist?list=<playlist-id>"
-
-# Dry run (preview duplicates without removing them)
-python -m src <playlist-id> --dry-run
 ```
 
 On first run, a browser window will open for OAuth authentication. After granting permission, your token will be saved locally for future use.
+
+### CLI Options
+
+| Option | Short | Description |
+|--------|-------|-------------|
+| `--dry-run` | | Preview duplicates without removing them |
+| `--yes` | `-y` | Skip confirmation prompt and remove immediately |
+| `--verbose` | `-v` | Show detailed info (URLs, first occurrence positions) |
+| `--interactive` | `-i` | Confirm each duplicate removal individually |
+| `--json-output` | | Output results as JSON (for scripting) |
+
+### Examples
+
+```bash
+# Preview duplicates without removing
+python -m src <playlist-id> --dry-run
+
+# Show detailed info about duplicates
+python -m src <playlist-id> --dry-run --verbose
+
+# Remove duplicates without confirmation
+python -m src <playlist-id> --yes
+
+# Interactively choose which duplicates to remove
+python -m src <playlist-id> --interactive
+
+# Get JSON output for scripting
+python -m src <playlist-id> --json-output
+
+# Combine options
+python -m src <playlist-id> -v -y
+```
 
 ## How It Works
 
