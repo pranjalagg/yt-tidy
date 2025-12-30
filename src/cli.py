@@ -43,7 +43,12 @@ def extract_playlist_id(playlist_input: str) -> str:
     is_flag=True,
     help="Skip confirmation prompt and remove duplicates immediately",
 )
-def main(playlist: str, dry_run: bool, yes: bool) -> None:
+@click.option(
+    "--verbose", "-v",
+    is_flag=True,
+    help="Show detailed info including video URLs and first occurrence positions",
+)
+def main(playlist: str, dry_run: bool, yes: bool, verbose: bool) -> None:
     """
     Remove duplicate videos from a YouTube playlist.
     
@@ -89,10 +94,21 @@ def main(playlist: str, dry_run: bool, yes: bool) -> None:
     click.echo(f"Found {result.duplicate_count} duplicate(s) to remove:")
     click.echo()
     
-    for item in result.duplicates:
-        click.echo(f"  - [{item.position}] {item.title}")
+    for info in result.duplicate_infos:
+        dup = info.duplicate
+        first = info.first_occurrence
+        
+        if verbose:
+            click.echo(f"  Duplicate at position {dup.position}:")
+            click.echo(f"    Title: {dup.title}")
+            click.echo(f"    URL:   https://youtube.com/watch?v={dup.video_id}")
+            click.echo(f"    First occurrence at position {first.position}")
+            click.echo()
+        else:
+            click.echo(f"  - [{dup.position}] {dup.title} (first at #{first.position})")
     
-    click.echo()
+    if not verbose:
+        click.echo()
     
     if dry_run:
         click.echo("Dry run mode - no changes made.")

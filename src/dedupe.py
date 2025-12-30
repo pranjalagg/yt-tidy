@@ -7,17 +7,30 @@ from .youtube_client import PlaylistItem
 
 
 @dataclass
+class DuplicateInfo:
+    """Information about a duplicate video."""
+    
+    duplicate: PlaylistItem  # The duplicate item to be removed
+    first_occurrence: PlaylistItem  # The first occurrence that will be kept
+
+
+@dataclass
 class DedupeResult:
     """Result of deduplication analysis."""
     
     total_items: int
     unique_items: int
-    duplicates: List[PlaylistItem]  # Items to be removed (not the first occurrence)
+    duplicate_infos: List[DuplicateInfo]  # Detailed info about duplicates
     
     @property
     def duplicate_count(self) -> int:
         """Number of duplicate items to remove."""
-        return len(self.duplicates)
+        return len(self.duplicate_infos)
+    
+    @property
+    def duplicates(self) -> List[PlaylistItem]:
+        """List of duplicate items to remove (for backward compatibility)."""
+        return [info.duplicate for info in self.duplicate_infos]
 
 
 def find_duplicates(items: List[PlaylistItem]) -> DedupeResult:
@@ -34,23 +47,26 @@ def find_duplicates(items: List[PlaylistItem]) -> DedupeResult:
     Returns:
         DedupeResult containing the analysis results and duplicates to remove
     """
-    seen_video_ids: set[str] = set()
-    duplicates: List[PlaylistItem] = []
+    first_occurrences: dict[str, PlaylistItem] = {}
+    duplicate_infos: List[DuplicateInfo] = []
     
     # Items should already be sorted by position, but sort to be safe
     sorted_items = sorted(items, key=lambda x: x.position)
     
     for item in sorted_items:
-        if item.video_id in seen_video_ids:
+        if item.video_id in first_occurrences:
             # This is a duplicate - mark for removal
-            duplicates.append(item)
+            duplicate_infos.append(DuplicateInfo(
+                duplicate=item,
+                first_occurrence=first_occurrences[item.video_id],
+            ))
         else:
             # First occurrence - keep it
-            seen_video_ids.add(item.video_id)
+            first_occurrences[item.video_id] = item
     
     return DedupeResult(
         total_items=len(items),
-        unique_items=len(seen_video_ids),
-        duplicates=duplicates,
+        unique_items=len(first_occurrences),
+        duplicate_infos=duplicate_infos,
     )
 
