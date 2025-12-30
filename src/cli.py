@@ -1,5 +1,6 @@
 """CLI interface for YouTube Playlist Deduper."""
 
+import json
 import re
 import sys
 
@@ -53,7 +54,12 @@ def extract_playlist_id(playlist_input: str) -> str:
     is_flag=True,
     help="Interactively confirm each duplicate removal",
 )
-def main(playlist: str, dry_run: bool, yes: bool, verbose: bool, interactive: bool) -> None:
+@click.option(
+    "--json-output",
+    is_flag=True,
+    help="Output results as JSON (useful for scripting)",
+)
+def main(playlist: str, dry_run: bool, yes: bool, verbose: bool, interactive: bool, json_output: bool) -> None:
     """
     Remove duplicate videos from a YouTube playlist.
     
@@ -91,6 +97,27 @@ def main(playlist: str, dry_run: bool, yes: bool, verbose: bool, interactive: bo
     
     # Find duplicates
     result = find_duplicates(items)
+    
+    # JSON output mode
+    if json_output:
+        output = {
+            "playlist_id": playlist_id,
+            "total_items": result.total_items,
+            "unique_items": result.unique_items,
+            "duplicate_count": result.duplicate_count,
+            "duplicates": [
+                {
+                    "title": info.duplicate.title,
+                    "video_id": info.duplicate.video_id,
+                    "position": info.duplicate.position,
+                    "url": f"https://youtube.com/watch?v={info.duplicate.video_id}",
+                    "first_occurrence_position": info.first_occurrence.position,
+                }
+                for info in result.duplicate_infos
+            ],
+        }
+        click.echo(json.dumps(output, indent=2))
+        return
     
     if result.duplicate_count == 0:
         click.echo("No duplicates found. Playlist is clean!")
